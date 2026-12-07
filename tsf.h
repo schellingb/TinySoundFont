@@ -1057,18 +1057,15 @@ static void tsf_voice_envelope_nextsegment(struct tsf_voice_envelope* e, short a
 				e->level = 1.0f;
 				if (e->isAmpEnv)
 				{
-					// I don't truly understand this; just following what LinuxSampler does.
-					float mysterySlope = -9.226f / e->samplesUntilNextSegment;
-					e->slope = TSF_EXPF(mysterySlope);
+					// Per-sample ln(gain). An 80 dB drop is ln(10^(-80/20)) = ln(1e-4) ~= -9.2103 nepers;
+					// -9.226 is LinuxSampler's slightly steeper constant (sfz/EGADSR.cpp).
+					float logGainSlope = -9.226f / e->samplesUntilNextSegment;
+					e->slope = TSF_EXPF(logGainSlope);
 					e->segmentIsExponential = TSF_TRUE;
 					if (e->parameters.sustain > 0.0f)
 					{
-						// Again, this is following LinuxSampler's example, which is similar to
-						// SF2-style decay, where "decay" specifies the time it would take to
-						// get to zero, not to the sustain level.  The SFZ spec is not that
-						// specific about what "decay" means, so perhaps it's really supposed
-						// to specify the time to reach the sustain level.
-						e->samplesUntilNextSegment = (int)(TSF_LOG(e->parameters.sustain) / mysterySlope);
+						// Decay time is that full drop, so end the segment when gain hits sustain.
+						e->samplesUntilNextSegment = (int)(TSF_LOG(e->parameters.sustain) / logGainSlope);
 					}
 				}
 				else
@@ -1092,9 +1089,10 @@ static void tsf_voice_envelope_nextsegment(struct tsf_voice_envelope* e, short a
 			e->samplesUntilNextSegment = tsf_voice_envelope_release_samples(e, outSampleRate);
 			if (e->isAmpEnv)
 			{
-				// I don't truly understand this; just following what LinuxSampler does.
-				float mysterySlope = -9.226f / e->samplesUntilNextSegment;
-				e->slope = TSF_EXPF(mysterySlope);
+				// Per-sample ln(gain). An 80 dB drop is ln(10^(-80/20)) = ln(1e-4) ~= -9.2103 nepers;
+				// -9.226 is LinuxSampler's slightly steeper constant (sfz/EGADSR.cpp).
+				float logGainSlope = -9.226f / e->samplesUntilNextSegment;
+				e->slope = TSF_EXPF(logGainSlope);
 				e->segmentIsExponential = TSF_TRUE;
 			}
 			else
